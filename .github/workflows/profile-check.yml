@@ -1,0 +1,42 @@
+name: Profile Hygiene
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify required files and markdown hygiene
+        run: |
+          python3 - <<'PY'
+          import os, re
+
+          required = ["README.md", "SPONSORS.md", ".github/FUNDING.yml"]
+          for p in required:
+              assert os.path.isfile(p) and os.path.getsize(p) > 0, f"Missing or empty: {p}"
+
+          funding = open(".github/FUNDING.yml", encoding="utf-8").read()
+          assert "CupofJavad" in funding, "FUNDING.yml missing CupofJavad"
+
+          prefixes = ("gh" + "p_", "gh" + "o_", "AI" + "za", "sk" + "-")
+          key_hdr = "-----BEGIN "
+          for name in ["README.md", "SPONSORS.md"]:
+              txt = open(name, encoding="utf-8").read()
+              assert key_hdr not in txt, f"Private key header in {name}"
+              for pfx in prefixes:
+                  assert not re.search(re.escape(pfx) + r"[A-Za-z0-9_-]{18,}", txt), f"Token pattern in {name}"
+              assert "```markdown" not in txt, f"Unintended fenced markdown block in {name}"
+
+          print("Profile hygiene checks passed.")
+          PY
